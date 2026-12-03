@@ -121,7 +121,7 @@
     text-align: center;
 }
 
-#login .login-form > div:has(> #chupdate) {
+#login .login-form > div[style*="margin"] {
     grid-column: 1 / -1;
     grid-row: 5;
     margin: 0 !important;
@@ -154,6 +154,9 @@
     color: #171a2c;
     background: #fff;
 }
+
+/* Ignore the original line-break nodes; grid now controls the spacing. */
+#login .login-form > br { display: none !important; }
 
 /* The two selectors stay side by side on narrow phones, like Alwadi 2026. */
 @media (max-width: 380px) {
