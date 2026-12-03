@@ -111,6 +111,7 @@
 }
 
 /* Keep the update choice and its explanatory text visible beneath the card field. */
+#login .login-form #chupdate { accent-color: #f0b429; }
 #login .login-form > p:nth-of-type(3) {
     grid-column: 1 / -1;
     grid-row: 4;
