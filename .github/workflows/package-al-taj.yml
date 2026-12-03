@@ -23,6 +23,8 @@ jobs:
           TMP="$(mktemp -d)"
           trap 'rm -rf "$TMP"' EXIT
           git show origin/main:AL-TAJ.NET.rar.zip > "$TMP/original.zip"
+          sudo apt-get update
+          sudo apt-get install -y unrar-free
           mkdir -p "$TMP/outer" "$TMP/baseline"
           unzip -oq "$TMP/original.zip" -d "$TMP/outer"
           RAR="$(find "$TMP/outer" -type f -iname '*.rar' -print -quit)"
