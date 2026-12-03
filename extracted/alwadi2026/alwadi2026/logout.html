@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="pragma" content="no-cache">
+<meta http-equiv="expires" content="-1">
+<title>الوادي نت - تم تسجيل الخروج</title>
+<link rel="stylesheet" href="css/style.css">
+<script>
+function openLogin(){
+  if(window.name!='hotspot_logout')return true;
+  open('$(link-login)','_blank','');
+  window.close();return false;
+}
+window.addEventListener('load',function(){
+  document.cookie = 'alwadi_card=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/';
+  setTimeout(function(){
+    window.location.href='$(link-login)';
+  },1200);
+});
+</script>
+</head>
+<body>
+<div class="ie-fixMinHeight">
+<div class="main">
+<div class="wrap">
+
+  <div class="brand-wrap">
+    <svg class="wifi-icon" viewBox="0 0 24 24">
+      <defs>
+        <linearGradient id="wifiGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ffe08a"/>
+          <stop offset="100%" stop-color="#c9891f"/>
+        </linearGradient>
+      </defs>
+      <path class="wa" d="M4 8.5C8.5 4 15.5 4 20 8.5"/>
+      <path class="wa" d="M7 12C9.8 9 14.2 9 17 12"/>
+      <path class="wa" d="M10 15.5C11.3 14.2 12.7 14.2 14 15.5"/>
+      <circle class="wd" cx="12" cy="19" r="1.6"/>
+    </svg>
+    <div class="brand-pre">شبكة</div>
+    <div class="brand-name">الوادي نت</div>
+    <div class="brand-suf">اللاسلكية</div>
+  </div>
+
+  <div class="logout-icon">👋</div>
+  <h1>تم تسجيل الخروج</h1>
+  <p class="subtitle" style="margin-bottom:18px;">شكراً لاستخدامك شبكة الوادي نت</p>
+
+  <div class="session-stats">
+    <div class="stat-box">
+      <div class="sb-val" id="s_uptime">$(uptime)</div>
+      <div class="sb-key">⏱️ مدة الجلسة</div>
+    </div>
+    <div class="stat-box">
+      <div class="sb-val">$(bytes-in-nice)</div>
+      <div class="sb-key">⬇️ تحميل</div>
+    </div>
+    <div class="stat-box">
+      <div class="sb-val">$(bytes-out-nice)</div>
+      <div class="sb-key">⬆️ رفع</div>
+    </div>
+    $(if session-time-left)
+    <div class="stat-box">
+      <div class="sb-val">$(session-time-left)</div>
+      <div class="sb-key">⏳ الوقت المتبقي</div>
+    </div>
+    $(endif)
+  </div>
+
+  <div class="data-table" style="margin-bottom:16px;">
+    <div class="data-row"><div class="dr-key"><span>👤</span>المستخدم</div><div class="dr-val">$(username)</div></div>
+    <div class="data-row"><div class="dr-key"><span>📶</span>عنوان IP</div><div class="dr-val">$(ip)</div></div>
+    <div class="data-row"><div class="dr-key"><span>🔌</span>عنوان MAC</div><div class="dr-val">$(mac)</div></div>
+    <div class="data-row"><div class="dr-key"><span>📦</span>البيانات</div><div class="dr-val">$(bytes-in-nice) ↓ / $(bytes-out-nice) ↑</div></div>
+  </div>
+
+  <form action="$(link-login)" name="login" onSubmit="return openLogin()">
+    <input type="submit" value="تسجيل الدخول مجدداً">
+  </form>
+
+  <hr class="divider">
+  <a href="https://wa.me/967770207910" class="btn-wa" target="_blank">💬 تواصل معنا عبر واتساب</a>
+  <p class="footer">ALWADI.NET &copy; 2026</p>
+</div>
+</div>
+</div>
+
+<!-- Fixed designer credit — required on every page -->
+<div class="footer-credit">
+  <span>تصميم: <b>البهدلي</b></span>
+  <span class="fc-sep">|</span>
+  <span>📞 77207910</span>
+  <span class="fc-sep">|</span>
+  <span>📷 Instagram: j5_k7</span>
+</div>
+</body>
+</html>

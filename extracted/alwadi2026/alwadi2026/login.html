@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="pragma" content="no-cache">
+<meta http-equiv="expires" content="-1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>الوادي نت - تسجيل الدخول</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+$(if chap-id)
+<form name="sendin" action="$(link-login-only)" method="post" style="display:none">
+  <input type="hidden" name="username">
+  <input type="hidden" name="password">
+  <input type="hidden" name="dst" value="$(link-orig)">
+  <input type="hidden" name="popup" value="true">
+</form>
+<script src="/md5.js"></script>
+<script>
+function doLogin(){
+  document.sendin.username.value=document.login.username.value;
+  document.sendin.password.value=hexMD5('$(chap-id)'+document.login.password.value+'$(chap-challenge)');
+  document.sendin.submit();return false;
+}
+</script>
+$(endif)
+
+<!-- ===== AUTO-LOGIN COOKIE ===== -->
+<script>
+var AUTO_COOKIE = 'alwadi_card';
+
+function getCookie(name){
+  var m = document.cookie.match('(?:^|; )'+name+'=([^;]*)');
+  return m ? decodeURIComponent(m[1]) : null;
+}
+function setCookie(name,val,days){
+  var d = new Date();
+  d.setTime(d.getTime() + days*24*60*60*1000);
+  document.cookie = name+'='+encodeURIComponent(val)+'; expires='+d.toUTCString()+'; path=/; SameSite=Lax';
+}
+function clearCookie(name){
+  document.cookie = name+'=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/';
+}
+
+(function(){
+  var hasError = $(if error)true$(else)false$(endif);
+  var saved = getCookie(AUTO_COOKIE);
+
+  if(saved && !hasError && !sessionStorage.getItem('autoTried')){
+    sessionStorage.setItem('autoTried','1');
+    document.getElementById('cardInput').value = saved;
+    window.addEventListener('DOMContentLoaded', function(){
+      if(typeof doLogin === 'function' && document.sendin){
+        doLogin();
+      } else {
+        document.getElementById('loginForm').submit();
+      }
+    });
+  }
+
+  if(hasError){ clearCookie(AUTO_COOKIE); }
+})();
+</script>
+
+<!-- SVG gradient defs for the wifi icon -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="wifiGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe08a"/>
+      <stop offset="100%" stop-color="#c9891f"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div class="ie-fixMinHeight">
+<div class="main">
+<div class="wrap">
+
+  <!-- Brand (replaces the old logo image: just an icon + the network's own name) -->
+  <div class="brand-wrap">
+    <svg class="wifi-icon" viewBox="0 0 24 24">
+      <path class="wa" d="M4 8.5C8.5 4 15.5 4 20 8.5"/>
+      <path class="wa" d="M7 12C9.8 9 14.2 9 17 12"/>
+      <path class="wa" d="M10 15.5C11.3 14.2 12.7 14.2 14 15.5"/>
+      <circle class="wd" cx="12" cy="19" r="1.6"/>
+    </svg>
+    <div class="brand-pre">شبكة</div>
+    <div class="brand-name">الوادي نت</div>
+    <div class="brand-suf">اللاسلكية</div>
+  </div>
+
+  <!-- Live Clock + Date Widget -->
+  <div class="clock-widget" id="clockWidget">
+    <div class="cw-time" id="cwTime">--:--:--</div>
+    <div class="cw-dates">
+      <span id="cwGreg">--</span>
+      <span class="cw-sep">•</span>
+      <span id="cwHijri">--</span>
+    </div>
+  </div>
+
+  <p class="subtitle">سجّل دخولك للاستمتاع بالإنترنت</p>
+
+  $(if error)
+  <script>
+  var __errMsg='';
+  (function(){
+  var e="$(error)";var m="خطأ، رقم الكرت غير صحيح";
+  if(e=="invalid username or password"||e.indexOf("not found")!=-1||e=="invalid password")m="رقم الكرت غير صحيح، تحقق وأعد المحاولة";
+  else if(e.indexOf("uptime limit")!=-1||e=="Uptime limit reached")m="انتهى الوقت المتاح لهذا الكرت";
+  else if(e.indexOf("traffic limit")!=-1||e.indexOf("limit reached")!=-1)m="انتهى رصيد التحميل لهذا الكرت";
+  else if(e=="Expired prepaid card!"||e=="no valid profile found")m="انتهت صلاحية هذا الكرت";
+  else if(e=="You are already logged in - access denied")m="هذا الكرت مستخدم حالياً على جهاز آخر";
+  else if(e.indexOf("not allowed to log in from this MAC")!=-1||e=="Invalid MAC address!")m="هذا الكرت مرتبط بجهاز آخر";
+  else if(e.indexOf("responding")!=-1)m="مشكلة في الاتصال، يرجى التواصل معنا";
+  else if(e=="simultaneous session limit reached"||e.indexOf("no more sessions")!=-1)m="وصلت للحد الأقصى من الأجهزة المتزامنة";
+  __errMsg=m;
+  })();
+  </script>
+  $(endif)
+
+  <!-- Speed + Recent Cards Row -->
+  <div class="top-pills-row">
+    <div class="cards-dropdown" id="cardsDrop">
+      <button type="button" class="pill-toggle" id="cardsToggle" onclick="toggleCards()">
+        <span>آخر 5 كروت</span>
+        <span class="speed-arrow" id="cardsArrow">▼</span>
+      </button>
+      <div class="cards-menu" id="cardsMenu">
+        <div id="cardsInner"><div class="card-opt-empty">لا توجد كروت محفوظة</div></div>
+      </div>
+    </div>
+    <div class="speed-dropdown" id="speedDrop">
+      <button type="button" class="pill-toggle" id="speedToggle" onclick="toggleSpeed()">
+        <span id="speedLabel">السرعة العالية</span>
+        <span class="speed-arrow">▼</span>
+      </button>
+      <div class="speed-menu" id="speedMenu">
+        <div class="speed-opt" onclick="pickSpeed(this,'eco','اقتصادية','السرعة الاقتصادية')">
+          <span class="so-dot"></span><span>السرعة الاقتصادية</span>
+        </div>
+        <div class="speed-opt" onclick="pickSpeed(this,'med','متوسطة','السرعة المتوسطة')">
+          <span class="so-dot"></span><span>السرعة المتوسطة</span>
+        </div>
+        <div class="speed-opt selected" onclick="pickSpeed(this,'high','عالية','السرعة العالية')">
+          <span class="so-dot"></span><span>السرعة العالية</span>
+        </div>
+        <div class="speed-opt" onclick="pickSpeed(this,'open','مفتوحة','السرعة المفتوحة')">
+          <span class="so-dot"></span><span>السرعة المفتوحة</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Login Form -->
+  <form name="login" id="loginForm" action="$(link-login-only)" method="post" $(if chap-id)onSubmit="return doLogin()"$(endif)>
+    <input type="hidden" name="dst" value="$(link-orig)">
+    <input type="hidden" name="popup" value="true">
+    <input type="hidden" name="password" value="">
+    <input type="hidden" name="speed_profile" id="speedInput" value="high">
+    <label>
+      <img class="ico" src="img/user.svg" alt="#">
+      <input name="username" type="text" id="cardInput" value="$(username)" placeholder="أدخل رمز البطاقة هنا" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" onkeypress="if(event.key===' ')return false;" oninput="this.value=this.value.replace(/\s/g,'');" onpaste="setTimeout(function(el){el.value=el.value.replace(/\s/g,'');},0,this);">
+    </label>
+    <input type="submit" value="تسجيل الدخول" onclick="saveCard()">
+  </form>
+
+  <!-- Circle quick actions -->
+  <div class="circle-row">
+    <button type="button" class="circle-btn" onclick="openModal('priceModal')">
+      <span class="cb-circle">💰</span><span class="cb-label">الأسعار</span>
+    </button>
+    <a href="https://wa.me/967770207910" target="_blank" class="circle-btn">
+      <span class="cb-circle">💬</span><span class="cb-label">الدعم الفني</span>
+    </a>
+  </div>
+
+  <hr class="divider">
+  <p class="footer">ALWADI.NET &copy; 2026</p>
+
+</div>
+</div>
+</div>
+
+<!-- Error/Status Toast Overlay -->
+<div class="toast-overlay" id="toastOverlay" onclick="closeToast()">
+  <div class="toast-box" onclick="event.stopPropagation()">
+    <div class="toast-icon" id="toastIcon">⚠️</div>
+    <div class="toast-title" id="toastTitle">تنبيه</div>
+    <div class="toast-msg" id="toastMsg"></div>
+    <button class="toast-btn" onclick="closeToast()">حسناً</button>
+  </div>
+</div>
+
+<!-- Price Modal -->
+<div class="modal-overlay" id="priceModal" onclick="closeOnBg(event,'priceModal')">
+  <div class="modal-box" style="max-height:85vh;overflow-y:auto;">
+    <button class="modal-close" onclick="closeModal('priceModal')">✕</button>
+    <div class="modal-title">💰 أسعار الكروت</div>
+    <div class="pkg pkg-1">
+      <div class="pkg-info"><div class="pkg-name">باقة 200 ريال</div>
+        <div class="pkg-tags"><span class="tag">⬇️ <b>2 جيجا</b></span><span class="tag">⏱️ <b>3 أيام</b></span></div></div>
+      <div class="pkg-price"><div class="p-num">200</div><div class="p-cur">ريال</div></div>
+    </div>
+    <div class="pkg pkg-2">
+      <div class="pkg-info"><div class="pkg-name">باقة 500 ريال</div>
+        <div class="pkg-tags"><span class="tag">⬇️ <b>5 جيجا</b></span><span class="tag">⏱️ <b>7 أيام</b></span></div></div>
+      <div class="pkg-price"><div class="p-num">500</div><div class="p-cur">ريال</div></div>
+    </div>
+    <div class="pkg pkg-3">
+      <div class="pkg-info"><div class="pkg-name">باقة 1000 ريال</div>
+        <div class="pkg-tags"><span class="tag">⬇️ <b>10 جيجا</b></span><span class="tag">⏱️ <b>30 يوم</b></span></div></div>
+      <div class="pkg-price"><div class="p-num">1000</div><div class="p-cur">ريال</div></div>
+    </div>
+    <div class="pkg pkg-4">
+      <div class="pkg-info"><div class="pkg-name">باقة 1500 ريال</div>
+        <div class="pkg-tags"><span class="tag">⬇️ <b>15 جيجا</b></span><span class="tag">⏱️ <b>30 يوم</b></span></div></div>
+      <div class="pkg-price"><div class="p-num">1500</div><div class="p-cur">ريال</div></div>
+    </div>
+    <div class="pkg pkg-5">
+      <div class="pkg-info"><div class="pkg-name">باقة 2500 ريال</div>
+        <div class="pkg-tags"><span class="tag">⬇️ <b>25 جيجا</b></span><span class="tag">⏱️ <b>30 يوم</b></span></div></div>
+      <div class="pkg-price"><div class="p-num">2500</div><div class="p-cur">ريال</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Fixed designer credit — required on every page -->
+<div class="footer-credit">
+  <span>تصميم: <b>البهدلي</b></span>
+  <span class="fc-sep">|</span>
+  <span>📞 77207910</span>
+  <span class="fc-sep">|</span>
+  <span>📷 Instagram: j5_k7</span>
+</div>
+
+<script>
+// ===== LIVE CLOCK + HIJRI/GREGORIAN DATE =====
+function pad2(n){return n<10?'0'+n:n;}
+function updateClockWidget(){
+  var now = new Date();
+  var t = document.getElementById('cwTime');
+  var g = document.getElementById('cwGreg');
+  var h = document.getElementById('cwHijri');
+  if(t) t.textContent = pad2(now.getHours())+':'+pad2(now.getMinutes())+':'+pad2(now.getSeconds());
+  if(g){
+    try{ g.textContent = now.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }
+    catch(e){ g.textContent = now.toLocaleDateString(); }
+  }
+  if(h){
+    try{ h.textContent = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(now)+' هـ'; }
+    catch(e){
+      try{ h.textContent = new Intl.DateTimeFormat('ar-SA-u-ca-islamic',{day:'numeric',month:'long',year:'numeric'}).format(now)+' هـ'; }
+      catch(e2){ h.textContent=''; }
+    }
+  }
+}
+updateClockWidget();
+setInterval(updateClockWidget,1000);
+
+// ===== SPEED DROPDOWN =====
+var SPEED_COOKIE = 'alwadi_speed';
+var speedOpen=false;
+function toggleSpeed(){
+  speedOpen=!speedOpen;
+  document.getElementById('speedToggle').classList.toggle('open',speedOpen);
+  document.getElementById('speedMenu').classList.toggle('open',speedOpen);
+  if(cardsOpen)closeCardsMenu();
+}
+function pickSpeed(el,tier,val,label){
+  document.querySelectorAll('.speed-opt').forEach(function(o){o.classList.remove('selected');});
+  el.classList.add('selected');
+  document.getElementById('speedLabel').textContent=label;
+  document.getElementById('speedInput').value=tier;
+  setCookie(SPEED_COOKIE,tier,365); // tier إنجليزي (eco/med/high/open) — تقرأه صفحة البيانات لتطبيق نفس السرعة عند الاتصال
+  speedOpen=false;
+  document.getElementById('speedToggle').classList.remove('open');
+  document.getElementById('speedMenu').classList.remove('open');
+}
+(function(){
+  var saved = getCookie(SPEED_COOKIE);
+  var map = {eco:'اقتصادية',med:'متوسطة',high:'عالية',open:'مفتوحة'};
+  var labelMap = {eco:'السرعة الاقتصادية',med:'السرعة المتوسطة',high:'السرعة العالية',open:'السرعة المفتوحة'};
+  if(saved && map[saved]){
+    document.querySelectorAll('.speed-opt').forEach(function(o){
+      if(o.textContent.trim()===labelMap[saved]) o.classList.add('selected'); else o.classList.remove('selected');
+    });
+    document.getElementById('speedLabel').textContent = labelMap[saved];
+    document.getElementById('speedInput').value = saved;
+  }
+})();
+
+// ===== CARDS DROPDOWN =====
+var cardsOpen=false;
+var SKEY='alwadi_recent_cards';
+function closeCardsMenu(){
+  cardsOpen=false;
+  document.getElementById('cardsToggle').classList.remove('open');
+  document.getElementById('cardsMenu').classList.remove('open');
+  document.getElementById('cardsArrow').style.transform='';
+}
+function toggleCards(){
+  cardsOpen=!cardsOpen;
+  document.getElementById('cardsToggle').classList.toggle('open',cardsOpen);
+  document.getElementById('cardsMenu').classList.toggle('open',cardsOpen);
+  document.getElementById('cardsArrow').style.transform=cardsOpen?'rotate(180deg)':'';
+  if(speedOpen)toggleSpeed();
+}
+function loadCards(){
+  try{
+    var cards=JSON.parse(localStorage.getItem(SKEY)||'[]');
+    var inner=document.getElementById('cardsInner');
+    if(!cards.length){inner.innerHTML='<div class="card-opt-empty">لا توجد كروت محفوظة</div>';return;}
+    inner.innerHTML='';
+    cards.slice(0,5).forEach(function(c){
+      var d=document.createElement('div');d.className='card-opt';
+      d.innerHTML='<span class="co-icon">🎫</span><span>'+c+'</span>';
+      d.onclick=function(){
+        document.getElementById('cardInput').value=c;
+        closeCardsMenu();
+        document.getElementById('cardInput').focus();
+      };
+      inner.appendChild(d);
+    });
+  }catch(e){}
+}
+function saveCard(){
+  try{
+    var val=document.getElementById('cardInput').value.trim();
+    if(!val)return;
+    var cards=JSON.parse(localStorage.getItem(SKEY)||'[]');
+    cards=cards.filter(function(c){return c!==val;});
+    cards.unshift(val);localStorage.setItem(SKEY,JSON.stringify(cards.slice(0,5)));
+  }catch(e){}
+}
+loadCards();
+document.addEventListener('click',function(e){
+  if(!document.getElementById('speedDrop').contains(e.target)&&speedOpen)toggleSpeed();
+  if(!document.getElementById('cardsDrop').contains(e.target)&&cardsOpen)closeCardsMenu();
+});
+
+// ===== MODALS =====
+function openModal(id){document.getElementById(id).classList.add('show');}
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+function closeOnBg(e,id){if(e.target===document.getElementById(id))closeModal(id);}
+
+// ===== ERROR TOAST =====
+function openToast(title,msg,icon){
+  document.getElementById('toastIcon').textContent=icon||'⚠️';
+  document.getElementById('toastTitle').textContent=title||'تنبيه';
+  document.getElementById('toastMsg').textContent=msg||'';
+  document.getElementById('toastOverlay').classList.add('show');
+}
+function closeToast(){document.getElementById('toastOverlay').classList.remove('show');}
+
+if(typeof __errMsg!=='undefined' && __errMsg){
+  var __icon='⚠️', __title='تنبيه';
+  if(__errMsg.indexOf('غير صحيح')!=-1){__icon='❌';__title='رقم الكرت غير صحيح';}
+  else if(__errMsg.indexOf('انتهى الوقت')!=-1){__icon='⏰';__title='انتهى وقت الباقة';}
+  else if(__errMsg.indexOf('انتهى رصيد')!=-1){__icon='📶';__title='انتهى رصيد الباقة';}
+  else if(__errMsg.indexOf('انتهت صلاحية')!=-1){__icon='🚫';__title='انتهت صلاحية الكرت';}
+  else if(__errMsg.indexOf('مستخدم حالياً')!=-1){__icon='🔒';__title='الكرت قيد الاستخدام';}
+  else if(__errMsg.indexOf('مرتبط بجهاز')!=-1){__icon='🔗';__title='الكرت مرتبط بجهاز آخر';}
+  else if(__errMsg.indexOf('الحد الأقصى')!=-1){__icon='📵';__title='تجاوز عدد الأجهزة';}
+  openToast(__title,__errMsg,__icon);
+}
+
+</script>
+
+</body>
+</html>

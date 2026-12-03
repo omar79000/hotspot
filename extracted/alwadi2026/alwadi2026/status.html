@@ -1,0 +1,596 @@
+<html>
+<head>
+$(if refresh-timeout)
+<meta http-equiv="refresh" content="$(refresh-timeout-secs)">
+$(endif)
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="pragma" content="no-cache">
+<meta http-equiv="expires" content="-1">
+<title>الوادي نت - حالة الاتصال</title>
+<link rel="stylesheet" href="css/style.css">
+<script>
+$(if advert-pending == 'yes')
+var popup='';
+function focusAdvert(){if(window.focus)popup.focus();}
+function openAdvert(){popup=open('$(link-advert)','hotspot_advert','');setTimeout("focusAdvert()",1000);}
+$(endif)
+function openLogout(){
+  if(window.name!='hotspot_status')return true;
+  open('$(link-logout)','hotspot_logout','toolbar=0,location=0,directories=0,status=0,menubars=0,resizable=1,width=320,height=300');
+  window.close();return false;
+}
+function doDisconnect(){
+  if(confirm('هل تريد قطع الاتصال؟')){
+    open('$(link-logout)','hotspot_logout','toolbar=0,location=0,directories=0,status=0,menubars=0,resizable=1,width=320,height=300');
+    window.close();
+  }
+  return false;
+}
+
+// ===== AUTO-LOGIN COOKIE =====
+// عند الوصول لهذه الصفحة يكون تسجيل الدخول قد نجح فعلاً،
+// لذلك نحفظ رقم الكرت في كوكيز لاستخدامه لاحقاً في إعادة الاتصال التلقائي
+(function(){
+  var username = "$(username)";
+  if(username && username.indexOf('(')==-1){ // تأكد أن المتغير استُبدل فعلياً من الراوتر
+    var d = new Date();
+    d.setTime(d.getTime() + 30*24*60*60*1000); // 30 يوم
+    document.cookie = 'alwadi_card=' + encodeURIComponent(username) + '; expires=' + d.toUTCString() + '; path=/; SameSite=Lax';
+  }
+})();
+</script>
+</head>
+<body class="legacy" $(if advert-pending == 'yes')onLoad="openAdvert()"$(endif)>
+
+<!-- SVG Gradients for gauges -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="timeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="dataGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="50%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="wifiGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe08a"/>
+      <stop offset="100%" stop-color="#c9891f"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div class="ie-fixMinHeight">
+<div class="main">
+<div class="wrap">
+
+  <!-- Brand (replaces the old logo image: just an icon + the network's own name) -->
+  <div class="brand-wrap">
+    <svg class="wifi-icon" viewBox="0 0 24 24">
+      <path class="wa" d="M4 8.5C8.5 4 15.5 4 20 8.5"/>
+      <path class="wa" d="M7 12C9.8 9 14.2 9 17 12"/>
+      <path class="wa" d="M10 15.5C11.3 14.2 12.7 14.2 14 15.5"/>
+      <circle class="wd" cx="12" cy="19" r="1.6"/>
+    </svg>
+    <div class="brand-pre">شبكة</div>
+    <div class="brand-name">الوادي نت</div>
+    <div class="brand-suf">اللاسلكية</div>
+  </div>
+
+  <!-- Live Clock + Date Widget -->
+  <div class="clock-widget" id="clockWidget">
+    <div class="cw-time" id="cwTime">--:--:--</div>
+    <div class="cw-dates">
+      <span id="cwGreg">--</span>
+      <span class="cw-sep">•</span>
+      <span id="cwHijri">--</span>
+    </div>
+  </div>
+
+  <div class="status-header">
+    $(if login-by == 'trial')
+      <h1><span id="greetWord">مرحباً</span>، <span>مستخدم تجريبي</span></h1>
+    $(elif login-by != 'mac')
+      <h1><span id="greetWord">مرحباً</span>، <span>$(username)</span></h1>
+    $(endif)
+    <div style="display:flex;justify-content:center;margin-top:7px;">
+      <span class="conn-badge"><span class="conn-dot"></span> متصل بالشبكة</span>
+    </div>
+  </div>
+
+  <!-- BIG GAUGES: Time + Data -->
+  <div class="big-gauges">
+    <!-- Time Left -->
+    <div class="big-gauge time-g">
+      <div class="bg-ring" id="bgTime">
+        <svg viewBox="0 0 110 110">
+          <circle class="r-bg" cx="55" cy="55" r="50"/>
+          <circle class="r-fg" id="bgTimeFg" cx="55" cy="55" r="50"/>
+        </svg>
+        <div class="bg-center">
+          <span class="bg-val" id="bgTimeVal">--</span>
+          <span class="bg-unit" id="bgTimeUnit">--</span>
+        </div>
+        <div class="bg-needle-base"></div>
+      </div>
+      <div class="big-gauge-lbl">⏳ الوقت المتبقي</div>
+      <div class="big-gauge-sub" id="bgTimeSub">جلسة الاتصال</div>
+      <div class="live-timer" id="liveTimer"><span class="live-dot"></span><span id="liveTimerTxt">0:00:00</span></div>
+    </div>
+    <!-- Data Left -->
+    <div class="big-gauge data-g">
+      <div class="bg-ring" id="bgData">
+        <svg viewBox="0 0 110 110">
+          <circle class="r-bg" cx="55" cy="55" r="50"/>
+          <circle class="r-fg" id="bgDataFg" cx="55" cy="55" r="50"/>
+        </svg>
+        <div class="bg-center">
+          <span class="bg-val" id="bgDataVal">--</span>
+          <span class="bg-unit" id="bgDataUnit">--</span>
+        </div>
+        <div class="bg-needle-base"></div>
+      </div>
+      <div class="big-gauge-lbl">💾 الرصيد المتبقي</div>
+      <div class="big-gauge-sub" id="bgDataSub">رصيد الباقة</div>
+    </div>
+  </div>
+
+  <!-- MINI GAUGES: Download + Upload -->
+  <div class="mini-gauges">
+    <div class="mini-g dl-g">
+      <div class="mini-ring">
+        <svg viewBox="0 0 56 56"><circle class="mr-bg" cx="28" cy="28" r="24"/><circle class="mr-fg" id="mDlFg" cx="28" cy="28" r="24"/></svg>
+        <div class="mini-center" id="mDlNum">-</div>
+      </div>
+      <div class="mini-lbl">⬇️ تحميل</div>
+    </div>
+    <div class="mini-g ul-g">
+      <div class="mini-ring">
+        <svg viewBox="0 0 56 56"><circle class="mr-bg" cx="28" cy="28" r="24"/><circle class="mr-fg" id="mUlFg" cx="28" cy="28" r="24"/></svg>
+        <div class="mini-center" id="mUlNum">-</div>
+      </div>
+      <div class="mini-lbl">⬆️ رفع</div>
+    </div>
+    <div class="mini-g" style="background:rgba(245,158,11,.05);border-color:rgba(245,158,11,.12);">
+      <div class="mini-ring">
+        <svg viewBox="0 0 56 56"><circle class="mr-bg" cx="28" cy="28" r="24"/><circle class="mr-fg" id="mTimeFg" cx="28" cy="28" r="24" style="stroke:#f59e0b;"/></svg>
+        <div class="mini-center" id="mTimeNum">-</div>
+      </div>
+      <div class="mini-lbl">⏱️ الجلسة</div>
+    </div>
+  </div>
+
+  <!-- DATA TABLE -->
+  <form action="$(link-logout)" name="logout" onSubmit="return openLogout()">
+  <div class="data-table">
+    <div class="data-row"><div class="dr-key"><span>📶</span>عنوان IP</div><div class="dr-val">$(ip)</div></div>
+    <div class="data-row"><div class="dr-key"><span>📦</span>الباقة</div><div class="dr-val">$(username)</div></div>
+    <div class="data-row"><div class="dr-key"><span>🔌</span>MAC Address</div><div class="dr-val" style="font-size:12px;direction:ltr;text-align:left;">$(mac)</div></div>
+    <div class="data-row"><div class="dr-key"><span>⬇️</span>تحميل مستخدم</div><div class="dr-val" id="dlUsed">$(bytes-in-nice)</div></div>
+    <div class="data-row"><div class="dr-key"><span>⬆️</span>رفع مستخدم</div><div class="dr-val" id="ulUsed">$(bytes-out-nice)</div></div>
+    <div class="data-row"><div class="dr-key"><span>⏱️</span>وقت الجلسة</div><div class="dr-val" id="sessionUp">$(uptime)</div></div>
+    $(if session-time-left)
+    <div class="data-row"><div class="dr-key"><span>⏳</span>الوقت المتبقي</div><div class="dr-val" id="timeLeft">$(session-time-left)</div></div>
+    $(endif)
+    $(if traffic-limit-left)
+    <div class="data-row"><div class="dr-key"><span>💾</span>الرصيد المتبقي</div><div class="dr-val" id="dataLeft">$(traffic-limit-left)</div></div>
+    $(endif)
+    <!-- Hidden raw values from RouterOS for reliable JS calculation -->
+    <span id="rawSessTimeout" style="display:none">$(session-timeout-secs)</span>
+    <span id="rawRemainBytes" style="display:none">$(if remain-bytes-total)$(remain-bytes-total)$(endif)</span>
+    <span id="rawUptimeSecs" style="display:none">$(uptime-secs)</span>
+    <span id="rawBytesIn" style="display:none">$(bytes-in)</span>
+    <span id="rawBytesOut" style="display:none">$(bytes-out)</span>
+    $(if blocked == 'yes')
+    <div class="data-row"><div class="dr-key"><span>⚠️</span>الحالة</div><div class="dr-val"><a href="$(link-advert)" target="hotspot_advert" style="color:#60a5fa">مطلوب مشاهدة إعلان</a></div></div>
+    $(endif)
+  </div>
+
+  <!-- SPEED FAB -->
+  <div class="speed-fab" id="speedFab" onclick="toggleSpeedPanel()">
+    <span class="sf-icon">⚡</span>
+    <span class="sf-label">سرعة الاتصال</span>
+    <span class="sf-current" id="sfCurrent">عالية</span>
+    <span class="sf-arrow" id="sfArrow">▼</span>
+  </div>
+  <div class="speed-panel" id="speedPanel">
+    <div class="sp-grid">
+      <button type="button" class="sp-btn" data-tier="eco" onclick="setSpeed(this,'اقتصادية','eco')">🐢 اقتصادية</button>
+      <button type="button" class="sp-btn" data-tier="med" onclick="setSpeed(this,'متوسطة','med')">🏃 متوسطة</button>
+      <button type="button" class="sp-btn active" data-tier="high" onclick="setSpeed(this,'عالية','high')">⚡ عالية</button>
+      <button type="button" class="sp-btn" data-tier="open" onclick="setSpeed(this,'مفتوحة','open')">🚀 مفتوحة</button>
+    </div>
+    <div class="sp-note" id="spNote">التغيير يُطبَّق فوراً على هذه الجلسة عبر راوتر الشبكة</div>
+  </div>
+
+  $(if login-by-mac != 'yes')
+  <button type="submit" class="btn-logout">🔄 تسجيل دخول بكرت آخر</button>
+  <button type="button" class="btn-disconnect" onclick="return doDisconnect()">⛔ قطع الاتصال</button>
+  $(endif)
+  </form>
+
+  <hr class="divider">
+  <a href="https://wa.me/967770207910" class="btn-wa" target="_blank">💬 تواصل معنا عبر واتساب</a>
+  <p class="footer">ALWADI.NET &copy; 2026</p>
+
+</div>
+</div>
+</div>
+
+<!-- Welcome Toast (shown once on connect) -->
+<div class="toast-overlay" id="welcomeToast">
+  <div class="toast-box">
+    <div class="toast-icon">👋</div>
+    <div class="toast-title" id="welcomeTitle">أهلاً بك</div>
+    <div class="toast-msg" id="welcomeMsg">تم الاتصال بشبكة الوادي نت بنجاح</div>
+    <button class="toast-btn" onclick="document.getElementById('welcomeToast').classList.remove('show')">حسناً</button>
+  </div>
+</div>
+
+<!-- Speed Change Countdown Overlay -->
+<div class="speed-countdown-overlay" id="speedCountdownOverlay">
+  <div class="sc-box">
+    <div class="sc-ring">
+      <svg viewBox="0 0 80 80">
+        <circle class="sc-bg" cx="40" cy="40" r="36"/>
+        <circle class="sc-fg" id="scFg" cx="40" cy="40" r="36"/>
+      </svg>
+      <div class="sc-num" id="scNum">5</div>
+    </div>
+    <div class="sc-title">جاري تطبيق السرعة</div>
+    <div class="sc-sub" id="scLabel">عالية</div>
+  </div>
+</div>
+
+<script>
+// ===== LIVE CLOCK + HIJRI/GREGORIAN DATE =====
+function pad2(n){return n<10?'0'+n:n;}
+function updateClockWidget(){
+  var now = new Date();
+  var t = document.getElementById('cwTime');
+  var g = document.getElementById('cwGreg');
+  var h = document.getElementById('cwHijri');
+  if(t) t.textContent = pad2(now.getHours())+':'+pad2(now.getMinutes())+':'+pad2(now.getSeconds());
+  if(g){
+    try{ g.textContent = now.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }
+    catch(e){ g.textContent = now.toLocaleDateString(); }
+  }
+  if(h){
+    try{ h.textContent = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(now)+' هـ'; }
+    catch(e){
+      try{ h.textContent = new Intl.DateTimeFormat('ar-SA-u-ca-islamic',{day:'numeric',month:'long',year:'numeric'}).format(now)+' هـ'; }
+      catch(e2){ h.textContent=''; }
+    }
+  }
+}
+updateClockWidget();
+setInterval(updateClockWidget,1000);
+
+// ===== TIME-BASED GREETING WORD =====
+(function(){
+  var hr = new Date().getHours();
+  var word = 'مرحباً';
+  if(hr>=5 && hr<12) word='صباح الخير';
+  else if(hr>=12 && hr<17) word='نهارك سعيد';
+  else if(hr>=17 && hr<22) word='مساء الخير';
+  else word='ليلة سعيدة';
+  var el = document.getElementById('greetWord');
+  if(el) el.textContent = word;
+
+  // ===== ONE-TIME WELCOME TOAST ON CONNECT =====
+  var uname = "$(username)";
+  var hasName = uname && uname.indexOf('(')==-1;
+
+  var MORNING_ADHKAR = [
+    'لا تنسَ ذكر الله 🤍\nلا إله إلا الله وحده لا شريك له',
+    'من أذكار الصباح:\nسبحان الله وبحمده، سبحان الله العظيم',
+    'اللهم بك أصبحنا، وبك نحيا وبك نموت وإليك النشور',
+    'أصبحنا وأصبح الملك لله، والحمد لله وحده لا شريك له'
+  ];
+  var EVENING_ADHKAR = [
+    'لا تنسَ ذكر الله 🤍\nلا إله إلا الله وحده لا شريك له',
+    'من أذكار المساء:\nسبحان الله وبحمده، سبحان الله العظيم',
+    'اللهم بك أمسينا، وبك نحيا وبك نموت وإليك المصير',
+    'أمسينا وأمسى الملك لله، والحمد لله وحده لا شريك له'
+  ];
+
+  var isFriday = new Date().getDay()===5; // 5 = الجمعة
+  var title, msg;
+
+  if(isFriday){
+    title = 'جمعة مباركة 🕌';
+    msg = (hasName?('مرحباً يا '+uname+'\n'):'') + 'شكراً لاستخدامك شبكة الوادي نت\nاستخدم الخدمة فيما يرضي الله';
+  } else if(Math.random() < 0.35){
+    // نعرض تذكيراً بالذكر أحياناً بدل رسالة الترحيب العادية
+    var pool = (hr>=4 && hr<12) ? MORNING_ADHKAR : EVENING_ADHKAR;
+    title = (hr>=4 && hr<12) ? 'من أذكار الصباح' : 'من أذكار المساء';
+    msg = pool[Math.floor(Math.random()*pool.length)];
+  } else {
+    title = word;
+    msg = (hasName?('مرحباً يا '+uname+'\n'):'') + 'شكراً لاستخدامك شبكة الوادي نت 🌐';
+  }
+
+  document.getElementById('welcomeTitle').textContent = title;
+  document.getElementById('welcomeMsg').textContent = msg;
+  // نعرض الرسالة مرة واحدة فقط لكل جلسة عبر sessionStorage
+  if(!sessionStorage.getItem('welcomeShown')){
+    sessionStorage.setItem('welcomeShown','1');
+    setTimeout(function(){
+      document.getElementById('welcomeToast').classList.add('show');
+    }, 500);
+    setTimeout(function(){
+      document.getElementById('welcomeToast').classList.remove('show');
+    }, 5000);
+  }
+})();
+
+// ===== GAUGE HELPERS =====
+var ARC_BIG = 2 * Math.PI * 50 * (270/360);  // 235.5 (270deg speedometer arc)
+var CIRC_MINI = 2 * Math.PI * 24; // 150.8
+
+function animBigGauge(fgId, pct) {
+  var offset = ARC_BIG * (1 - Math.max(0, Math.min(100, pct)) / 100);
+  setTimeout(function(){
+    var el = document.getElementById(fgId);
+    if(el) { el.style.strokeDashoffset = offset; }
+  }, 400);
+}
+function animMiniGauge(fgId, pct) {
+  var offset = CIRC_MINI * (1 - Math.max(0, Math.min(100, pct)) / 100);
+  setTimeout(function(){
+    var el = document.getElementById(fgId);
+    if(el) { el.style.strokeDasharray = CIRC_MINI; el.style.strokeDashoffset = offset; }
+  }, 400);
+}
+
+function parseBytes(str) {
+  if(!str || str==='-' || str==='') return {val:0,raw:0,unit:''};
+  var m = str.match(/([\d.]+)\s*(B|KB|MB|GB|KiB|MiB|GiB|k|M|G)?/i);
+  if(!m) return {val:0,raw:0,unit:''};
+  var v = parseFloat(m[1]), u = (m[2]||'B').toUpperCase();
+  var bytes = v;
+  if(u==='KB'||u==='KIB'||u==='K') bytes = v*1024;
+  else if(u==='MB'||u==='MIB'||u==='M') bytes = v*1024*1024;
+  else if(u==='GB'||u==='GIB'||u==='G') bytes = v*1024*1024*1024;
+  return {val:bytes, raw:v, unit:m[2]||'B', str:str};
+}
+
+function niceBytes(bytes) {
+  if(bytes < 1024) return {val: bytes.toFixed(0), unit: 'B'};
+  if(bytes < 1048576) return {val: (bytes/1024).toFixed(1), unit: 'KB'};
+  if(bytes < 1073741824) return {val: (bytes/1048576).toFixed(1), unit: 'MB'};
+  return {val: (bytes/1073741824).toFixed(2), unit: 'GB'};
+}
+
+function parseTimeSecs(str) {
+  if(!str||str==='-') return 0;
+  // formats: 1d02:30:00 or 02:30:00 or 50m or 30s
+  var m;
+  m = str.match(/(\d+)d\s*(\d+):(\d+):(\d+)/);
+  if(m) return parseInt(m[1])*86400+parseInt(m[2])*3600+parseInt(m[3])*60+parseInt(m[4]);
+  m = str.match(/(\d+):(\d+):(\d+)/);
+  if(m) return parseInt(m[1])*3600+parseInt(m[2])*60+parseInt(m[3]);
+  m = str.match(/(\d+)h\s*(\d+)m/);
+  if(m) return parseInt(m[1])*3600+parseInt(m[2])*60;
+  m = str.match(/(\d+)m/);
+  if(m) return parseInt(m[1])*60;
+  m = str.match(/(\d+)s/);
+  if(m) return parseInt(m[1]);
+  return 0;
+}
+
+function secsToDisplay(s) {
+  if(s <= 0) return {val:'∞', unit:'غير محدود'};
+  if(s < 60) return {val:s+'', unit:'ثانية'};
+  if(s < 3600) return {val:Math.round(s/60)+'', unit:'دقيقة'};
+  if(s < 86400) return {val:(s/3600).toFixed(1)+'', unit:'ساعة'};
+  return {val:Math.floor(s/86400)+'', unit:'يوم'};
+}
+
+// ===== LIVE TIMER =====
+var liveStart = Date.now();
+var sessionSecsAtLoad = 0;
+function formatHMS(s) {
+  var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sc=s%60;
+  return h+':'+(m<10?'0':'')+m+':'+(sc<10?'0':'')+sc;
+}
+function tickTimer() {
+  var elapsed = Math.floor((Date.now()-liveStart)/1000);
+  var total = sessionSecsAtLoad + elapsed;
+  var el = document.getElementById('liveTimerTxt');
+  if(el) el.textContent = formatHMS(total);
+}
+
+// ===== INIT GAUGES ON LOAD =====
+window.addEventListener('load', function() {
+  // Read values from DOM
+  var dlStr = (document.getElementById('dlUsed')||{}).textContent || '0';
+  var ulStr = (document.getElementById('ulUsed')||{}).textContent || '0';
+  var upStr = (document.getElementById('sessionUp')||{}).textContent || '0';
+  var tlStr = (document.getElementById('timeLeft')||{}).textContent || '';
+  var dataStr = (document.getElementById('dataLeft')||{}).textContent || '';
+
+  // Raw numeric values from RouterOS (most reliable)
+  var rawSessTimeout = parseInt((document.getElementById('rawSessTimeout')||{}).textContent || '0') || 0;
+  var rawRemainBytesTxt = ((document.getElementById('rawRemainBytes')||{}).textContent || '').trim();
+  var rawUptimeSecs = parseInt((document.getElementById('rawUptimeSecs')||{}).textContent || '0') || 0;
+  var rawBytesIn = parseInt((document.getElementById('rawBytesIn')||{}).textContent || '0') || 0;
+  var rawBytesOut = parseInt((document.getElementById('rawBytesOut')||{}).textContent || '0') || 0;
+
+  // Parse
+  var dlB = parseBytes(dlStr);
+  var ulB = parseBytes(ulStr);
+  if(rawBytesIn > 0) dlB = {val: rawBytesIn};
+  if(rawBytesOut > 0) ulB = {val: rawBytesOut};
+
+  var upSecs = rawUptimeSecs > 0 ? rawUptimeSecs : parseTimeSecs(upStr);
+  var tlSecs = rawSessTimeout > 0 ? rawSessTimeout : parseTimeSecs(tlStr);
+  sessionSecsAtLoad = upSecs;
+
+  // ---- BIG GAUGE: Time ----
+  var timePct = 0;
+  if(tlSecs > 0) {
+    var totalSecs = upSecs + tlSecs;
+    timePct = totalSecs > 0 ? Math.round(tlSecs / totalSecs * 100) : 100;
+    var td = secsToDisplay(tlSecs);
+    document.getElementById('bgTimeVal').textContent = td.val;
+    document.getElementById('bgTimeUnit').textContent = td.unit;
+    document.getElementById('bgTimeSub').textContent = 'متبقي من '+ secsToDisplay(totalSecs).val + ' ' + secsToDisplay(totalSecs).unit;
+  } else if(rawSessTimeout === 0 && (tlStr === '0' || tlStr === '0s' || tlStr === '00:00:00')) {
+    // Time limit reached
+    timePct = 0;
+    document.getElementById('bgTimeVal').textContent = '0';
+    document.getElementById('bgTimeUnit').textContent = 'انتهى';
+    document.getElementById('bgTimeSub').textContent = 'انتهى الوقت المتاح';
+  } else {
+    // No time limit on this profile — show elapsed session time
+    timePct = 100;
+    var ud = secsToDisplay(upSecs);
+    document.getElementById('bgTimeVal').textContent = ud.val;
+    document.getElementById('bgTimeUnit').textContent = ud.unit;
+    document.getElementById('bgTimeSub').textContent = 'وقت غير محدود';
+  }
+  animBigGauge('bgTimeFg', timePct);
+
+  // ---- BIG GAUGE: Data ----
+  var dataPct = 0;
+  var dataB = parseBytes(dataStr);
+  if(rawRemainBytesTxt !== '') {
+    var remainB = parseInt(rawRemainBytesTxt) || 0;
+    dataB = {val: remainB};
+  }
+  var hasDataLimit = (rawRemainBytesTxt !== '') || (dataStr && dataStr.trim() !== '');
+
+  if(hasDataLimit && dataB.val > 0) {
+    var totalData = dataB.val + dlB.val + ulB.val;
+    dataPct = totalData > 0 ? Math.round(dataB.val / totalData * 100) : 100;
+    var dd = niceBytes(dataB.val);
+    document.getElementById('bgDataVal').textContent = dd.val;
+    document.getElementById('bgDataUnit').textContent = dd.unit + ' متبقي';
+    document.getElementById('bgDataSub').textContent = 'مستخدم: ' + niceBytes(dlB.val + ulB.val).val + ' ' + niceBytes(dlB.val + ulB.val).unit + ' من ' + niceBytes(totalData).val + ' ' + niceBytes(totalData).unit;
+  } else if(hasDataLimit && dataB.val <= 0) {
+    dataPct = 0;
+    document.getElementById('bgDataVal').textContent = '0';
+    document.getElementById('bgDataUnit').textContent = 'انتهى';
+    document.getElementById('bgDataSub').textContent = 'انتهى رصيد الباقة';
+  } else {
+    // No traffic limit set on this profile
+    dataPct = 100;
+    document.getElementById('bgDataVal').textContent = '∞';
+    document.getElementById('bgDataUnit').textContent = 'غير محدود';
+    document.getElementById('bgDataSub').textContent = 'مستخدم: ' + niceBytes(dlB.val + ulB.val).val + ' ' + niceBytes(dlB.val + ulB.val).unit;
+  }
+  animBigGauge('bgDataFg', dataPct);
+
+  // ---- MINI GAUGES ----
+  var refMax = 10 * 1024 * 1024 * 1024; // 10GB ref
+  var dlPct = Math.min(100, Math.round(dlB.val / refMax * 100));
+  var ulPct = Math.min(100, Math.round(ulB.val / refMax * 100));
+  var maxSessRef = 30 * 86400;
+  var upPct = Math.min(100, Math.round(upSecs / maxSessRef * 100));
+
+  var dlD = niceBytes(dlB.val);
+  var ulD = niceBytes(ulB.val);
+  document.getElementById('mDlNum').textContent = dlD.val + dlD.unit[0];
+  document.getElementById('mUlNum').textContent = ulD.val + ulD.unit[0];
+  document.getElementById('mTimeNum').textContent = upSecs < 3600 ? Math.round(upSecs/60)+'d' : Math.floor(upSecs/3600)+'h';
+
+  animMiniGauge('mDlFg', dlPct || 2);
+  animMiniGauge('mUlFg', ulPct || 2);
+  animMiniGauge('mTimeFg', upPct || 2);
+
+  // Start live timer
+  setInterval(tickTimer, 1000);
+  tickTimer();
+});
+
+// ===== SPEED PANEL =====
+var spOpen = false;
+function toggleSpeedPanel() {
+  spOpen = !spOpen;
+  document.getElementById('speedFab').classList.toggle('open', spOpen);
+  document.getElementById('speedPanel').classList.toggle('show', spOpen);
+  document.getElementById('sfArrow').style.transform = spOpen ? 'rotate(180deg)' : '';
+}
+function setSpeed(btn, label, tier) {
+  document.querySelectorAll('.sp-btn').forEach(function(b){b.classList.remove('active');});
+  btn.classList.add('active');
+  document.getElementById('sfCurrent').textContent = label;
+  document.getElementById('speedPanel').classList.remove('show');
+  document.getElementById('speedFab').classList.remove('open');
+  spOpen = false;
+  setCookie('alwadi_speed', tier, 365);
+  startSpeedCountdown(label, tier);
+}
+
+// =====================================================
+// SPEED CHANGE — applied via reconnect (matches the on-login/on-logout
+// RouterOS script — see alwadi-speed-control.rsc). No REST API, no
+// password in the page: the chosen tier is sent as a normal form field
+// on next login, and the router creates the matching queue itself.
+// =====================================================
+function getCookie(name){
+  var m = document.cookie.match('(?:^|; )'+name+'=([^;]*)');
+  return m ? decodeURIComponent(m[1]) : null;
+}
+function setCookie(name,val,days){
+  var d = new Date(); d.setTime(d.getTime()+days*24*60*60*1000);
+  document.cookie = name+'='+encodeURIComponent(val)+'; expires='+d.toUTCString()+'; path=/; SameSite=Lax';
+}
+var SC_CIRC = 2 * Math.PI * 36; // r=36
+function startSpeedCountdown(label, tier){
+  document.getElementById('scLabel').textContent = label;
+  var overlay = document.getElementById('speedCountdownOverlay');
+  var fg = document.getElementById('scFg');
+  var num = document.getElementById('scNum');
+  var titleEl = document.querySelector('.sc-title');
+  titleEl.textContent = 'سيتم تطبيقها عند إعادة الاتصال'; titleEl.classList.remove('sc-err');
+  var total = 3;
+  fg.style.strokeDasharray = SC_CIRC;
+  fg.style.strokeDashoffset = 0;
+  num.textContent = total;
+  overlay.classList.add('show');
+  var remaining = total;
+  var iv = setInterval(function(){
+    remaining--;
+    num.textContent = remaining;
+    fg.style.strokeDashoffset = SC_CIRC * (1 - remaining/total);
+    if(remaining <= 0){
+      clearInterval(iv);
+      overlay.classList.remove('show');
+      // إعادة اتصال فورية لتطبيق السرعة الجديدة فوراً بدل انتظار الجلسة القادمة فقط
+      window.location.href = "$(link-logout)";
+      setTimeout(function(){ window.location.href = "./login.html"; }, 700);
+    }
+  }, 1000);
+}
+
+// إن كان المستخدم قد اختار سرعة من صفحة الدخول (أو في زيارة سابقة)، اعرضها هنا كمرجع فقط
+(function(){
+  var pref = getCookie('alwadi_speed');
+  var labels = {eco:'اقتصادية',med:'متوسطة',high:'عالية',open:'مفتوحة'};
+  if(pref && labels[pref]){
+    var btn = document.querySelector('.sp-btn[data-tier="'+pref+'"]');
+    if(btn){
+      document.querySelectorAll('.sp-btn').forEach(function(b){b.classList.remove('active');});
+      btn.classList.add('active');
+      document.getElementById('sfCurrent').textContent = labels[pref];
+    }
+  }
+})();
+</script>
+
+<!-- Fixed designer credit — required on every page -->
+<div class="footer-credit">
+  <span>تصميم: <b>البهدلي</b></span>
+  <span class="fc-sep">|</span>
+  <span>📞 77207910</span>
+  <span class="fc-sep">|</span>
+  <span>📷 Instagram: j5_k7</span>
+</div>
+
+</body>
+</html>
