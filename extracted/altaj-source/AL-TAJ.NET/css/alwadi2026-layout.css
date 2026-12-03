@@ -1,0 +1,178 @@
+/* AL-TAJ.NET — Alwadi 2026 control placement
+   Layout-only override: keep all existing form fields, IDs, values and handlers.
+   The existing #se and #speed controls are visually moved into the Alwadi top row. */
+
+#login .login-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 11px;
+    padding: 22px 18px 24px;
+    border: 1px solid rgba(240, 180, 41, .28);
+    border-radius: 24px;
+    background:
+        linear-gradient(180deg, rgba(8, 12, 26, .76), rgba(5, 8, 18, .88));
+    box-shadow: 0 18px 42px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255,255,255,.06);
+}
+
+/* Make the existing username field wrapper transparent to the grid,
+   so #se can sit beside #speed without changing either control. */
+#login .login-form > .login-field:not(.password-field) {
+    display: contents;
+}
+
+#login .login-form > .login-field:not(.password-field) > .login-icon {
+    display: none !important;
+}
+
+#login .login-form > .password-field {
+    display: none !important;
+}
+
+/* Greeting occupies the full card width. */
+#login .login-form > p:first-of-type {
+    grid-column: 1 / -1;
+    margin: 0 0 3px;
+    color: #fff;
+    text-align: center;
+    font-weight: 800;
+}
+
+/* Alwadi-style top row: previous card on the right, speed on the left (RTL). */
+#login .login-form #se {
+    grid-column: 1;
+    grid-row: 2;
+    order: 1;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1.5px solid rgba(240, 180, 41, .34);
+    border-radius: 24px;
+    background: rgba(255, 255, 255, .055);
+    color: #fff;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Keep the original speed selector and its original option values intact. */
+#login .login-form #speed {
+    grid-column: 2;
+    grid-row: 2;
+    order: 2;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1.5px solid rgba(240, 180, 41, .34);
+    border-radius: 24px;
+    background: rgba(255, 255, 255, .055);
+    color: #fff;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* The original speed caption is redundant because the selector itself is labelled. */
+#login .login-form > p:nth-of-type(2) {
+    display: none !important;
+}
+
+#login .login-form input[username-field] {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    order: 3;
+    width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    margin: 0;
+    padding: 0 18px;
+    border: 1.5px solid rgba(240, 180, 41, .30);
+    border-radius: 26px;
+    background: rgba(255, 255, 255, .055);
+    color: #fff;
+    text-align: right;
+    direction: rtl;
+    font-size: 15px;
+}
+
+#login .login-form input[username-field]::placeholder {
+    color: rgba(255, 255, 255, .48);
+}
+
+#login .login-form input[username-field]:focus {
+    border-color: #f0b429;
+    box-shadow: 0 0 0 4px rgba(240, 180, 41, .12);
+    outline: none;
+}
+
+/* Keep the update choice and its explanatory text visible beneath the card field. */
+#login .login-form > p:nth-of-type(3) {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    margin: 2px 0 0;
+    color: rgba(255,255,255,.72);
+    font-size: 12px;
+    line-height: 1.8;
+    text-align: center;
+}
+
+#login .login-form > div:has(> #chupdate) {
+    grid-column: 1 / -1;
+    grid-row: 5;
+    margin: 0 !important;
+    padding: 9px 12px;
+    border: 1px solid rgba(240, 180, 41, .18);
+    border-radius: 13px;
+    background: rgba(255,255,255,.035);
+    color: #fff;
+    text-align: center;
+}
+
+#login .login-form > .login-submit {
+    grid-column: 1 / -1;
+    grid-row: 6;
+    width: 100%;
+    min-height: 52px;
+    margin: 2px 0 0;
+    border: 1.5px solid rgba(240, 180, 41, .65);
+    border-radius: 26px;
+    background: linear-gradient(135deg, #2a2410, #1a1608);
+    color: #f0b429;
+    font-size: 16px;
+    font-weight: 900;
+    box-shadow: 0 6px 24px rgba(240, 180, 41, .18);
+}
+
+/* Dropdown options remain readable on dark devices/browsers. */
+#login .login-form #se option,
+#login .login-form #speed option {
+    color: #171a2c;
+    background: #fff;
+}
+
+/* The two selectors stay side by side on narrow phones, like Alwadi 2026. */
+@media (max-width: 380px) {
+    #login .login-form {
+        column-gap: 7px;
+        padding: 18px 12px 20px;
+    }
+    #login .login-form #se,
+    #login .login-form #speed {
+        padding: 0 7px;
+        font-size: 11px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #login .login-form,
+    #login .login-form * {
+        scroll-behavior: auto;
+        transition: none !important;
+        animation: none !important;
+    }
+}
