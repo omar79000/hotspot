@@ -1,0 +1,92 @@
+name: Build AL-TAJ Alwadi 2026 layout package
+
+on:
+  push:
+    branches:
+      - fix/altaj-alwadi-control-layout
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: fix/altaj-alwadi-control-layout
+          persist-credentials: true
+
+      - name: Verify layout and preserve MikroTik runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+
+          root = Path("extracted/altaj-source/AL-TAJ.NET")
+          original = Path("analysis/extracted/AL-TAJ.NET/AL-TAJ.NET_contents/AL-TAJ.NET")
+          required = [
+              "index.html", "css/alwadi2026-layout.css",
+              "js/main.min.js", "js/init.min.js",
+              "js/domainGuard.js", "js/speedGate.js",
+              "config/config.js", "login.html", "alogin.html",
+              "logout.html", "status.html", "redirect.html",
+          ]
+          missing = [p for p in required if not (root / p).is_file()]
+          if missing:
+              raise SystemExit("Missing required files: " + ", ".join(missing))
+
+          html = (root / "index.html").read_text(encoding="utf-8")
+          css = (root / "css/alwadi2026-layout.css").read_text(encoding="utf-8")
+          for token in ('id="se"', 'id="speed"', 'id="chupdate"', 'username-field',
+                        'password-field', 'parent-id="status"', 'alwadi2026-layout.css'):
+              if token not in html:
+                  raise SystemExit("Required existing control or stylesheet link missing: " + token)
+          for token in ('#login .login-form #se', '#login .login-form #speed',
+                        'input[username-field]', '#chupdate'):
+              if token not in css:
+                  raise SystemExit("Expected layout rule missing: " + token)
+
+          runtime = [
+              "js/main.min.js", "js/init.min.js", "js/domainGuard.js",
+              "js/speedGate.js", "config/config.js", "login.html",
+              "alogin.html", "logout.html", "status.html", "redirect.html",
+          ]
+          for rel in runtime:
+              a, b = root / rel, original / rel
+              if not b.is_file():
+                  raise SystemExit("Original comparison file missing: " + str(b))
+              if a.read_bytes() != b.read_bytes():
+                  raise SystemExit("MikroTik runtime file changed: " + rel)
+          print("PASS: Alwadi controls are positioned by CSS; MikroTik runtime files match the original archive extraction.")
+          PY
+
+      - name: Build deployable ZIP and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f AL-TAJ.NET-Alwadi2026.zip AL-TAJ.NET-Alwadi2026.zip.sha256
+          cd extracted/altaj-source
+          zip -qr ../../AL-TAJ.NET-Alwadi2026.zip AL-TAJ.NET
+          cd ../..
+          sha256sum AL-TAJ.NET-Alwadi2026.zip > AL-TAJ.NET-Alwadi2026.zip.sha256
+          test -s AL-TAJ.NET-Alwadi2026.zip
+          unzip -t AL-TAJ.NET-Alwadi2026.zip
+
+      - name: Commit rebuilt package
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add AL-TAJ.NET-Alwadi2026.zip AL-TAJ.NET-Alwadi2026.zip.sha256
+          if git diff --cached --quiet; then
+            echo "Package is already current."
+          else
+            git commit -m "Build AL-TAJ package with Alwadi control layout"
+            git push origin HEAD:fix/altaj-alwadi-control-layout
+          fi
