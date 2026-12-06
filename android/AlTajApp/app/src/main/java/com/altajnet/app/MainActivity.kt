@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.graphics.Color
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.URL
@@ -227,7 +228,7 @@ class MainActivity : Activity() {
                         val type = connection.contentType ?: ""
                         if (!type.contains("text/html", ignoreCase = true)) return@repeat
                         val stream = connection.inputStream
-                        val bytes = stream.use { it.readNBytes(MAX_HTML_BYTES + 1) }
+                        val bytes = stream.use { readBounded(it, MAX_HTML_BYTES) }
                         if (bytes.size > MAX_HTML_BYTES) return@repeat
                         val html = bytes.toString(Charsets.UTF_8)
                         if (hasPortalMarker(html)) return current
@@ -243,6 +244,20 @@ class MainActivity : Activity() {
             }
         }
         return null
+    }
+
+    private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > limit) return ByteArray(limit + 1)
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
     }
 
     private fun hasPortalMarker(html: String): Boolean {
