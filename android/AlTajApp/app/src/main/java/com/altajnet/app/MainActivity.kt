@@ -71,23 +71,23 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         web = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.javaScriptCanOpenWindowsAutomatically = true
-            settings.allowFileAccess = true
-            settings.allowContentAccess = true
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            this.settings.javaScriptEnabled = true
+            this.settings.domStorageEnabled = true
+            this.settings.databaseEnabled = true
+            this.settings.loadsImagesAutomatically = true
+            this.settings.useWideViewPort = true
+            this.settings.loadWithOverviewMode = true
+            this.settings.javaScriptCanOpenWindowsAutomatically = true
+            this.settings.allowFileAccess = true
+            this.settings.allowContentAccess = true
+            this.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                    progress.visibility = View.VISIBLE
+                    this@MainActivity.progress.visibility = View.VISIBLE
                     hint.text = "جاري تحميل صفحة الشبكة"
                 }
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    progress.visibility = View.GONE
+                    this@MainActivity.progress.visibility = View.GONE
                     hint.text = "شبكة التاج نت"
                     loadedPortal = true
                 }
@@ -121,7 +121,8 @@ class MainActivity : Activity() {
             val network: Network = cm.activeNetwork ?: return null
             val lp: LinkProperties = cm.getLinkProperties(network) ?: return null
             val route: RouteInfo = lp.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address } ?: return null
-            route.gateway.hostAddress
+            val gateway = route.gateway ?: return null
+            gateway.hostAddress
         } catch (_: Exception) { null }
     }
 
