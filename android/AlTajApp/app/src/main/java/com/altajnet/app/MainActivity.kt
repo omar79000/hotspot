@@ -246,13 +246,12 @@ class MainActivity : Activity() {
     }
 
     private fun hasPortalMarker(html: String): Boolean {
-        val metaTags = Regex("<meta\\\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(html)
+        val metaTags = Regex("<meta[^>]*>", RegexOption.IGNORE_CASE).findAll(html)
         var foundId = false
         var foundProtocol = false
         for (match in metaTags) {
-            val tag = match.value
-            val attrs = Regex("""([a-zA-Z-]+)\\\\s*=\\\\s*["']([^"']*)["']""")
-                .findAll(tag).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
+            val attrs = Regex("""([a-zA-Z-]+)[ ]*=[ ]*["']([^"']*)["']""")
+                .findAll(match.value).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
             when (attrs["name"]?.lowercase()) {
                 "al-yahyawi-portal" -> foundId = attrs["content"] == PORTAL_ID
                 "al-yahyawi-protocol" -> foundProtocol = attrs["content"] == PORTAL_PROTOCOL
