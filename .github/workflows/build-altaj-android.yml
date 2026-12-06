@@ -18,6 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate AL-YAHYAWI portal marker
+        run: |
+          set -euo pipefail
+          PAGE="extracted/altaj-source/AL-TAJ.NET/index.html"
+          grep -Fq '<meta name="al-yahyawi-portal" content="AL-YAHYAWI">' "$PAGE"
+          grep -Fq '<meta name="al-yahyawi-protocol" content="1">' "$PAGE"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
