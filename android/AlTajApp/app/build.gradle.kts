@@ -15,6 +15,16 @@ android {
         versionName = "1.0.0"
     }
 
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    // Package the complete, approved hotspot page without modifying its files.
     sourceSets["main"].assets.srcDir("../../../extracted/altaj-source/AL-TAJ.NET")
 }
 
