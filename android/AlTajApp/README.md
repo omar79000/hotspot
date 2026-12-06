@@ -5,10 +5,10 @@ This Android app packages the approved AL-TAJ.NET web directory from
 hotspot login endpoint through a WebView.
 
 ## Important behavior
-- The app attempts to discover the active network's IPv4 default gateway and opens `http://GATEWAY/login`.
-- If gateway discovery is unavailable, it displays the bundled `index.html` as a local preview. A local preview cannot authenticate to RouterOS.
-- A manual gateway/login URL can be entered from the top-right menu.
-- The original HTML, CSS, JavaScript, images, fonts, and RouterOS templates are packaged without editing them.
+- The app detects the active Wi-Fi gateway and checks the served `index.html` (or gateway root) before showing it.
+- It opens a portal only when both AL-YAHYAWI metadata values match; otherwise it shows a rejection message and leaves the WebView blank.
+- Manual gateway entry is available for troubleshooting but never bypasses the metadata check.
+- The approved hotspot HTML, CSS, JavaScript, images, and fonts are packaged as local assets; the live page is still served by the connected MikroTik.
 - The app does not contain router credentials or MikroTik API access.
 
 ## Build
