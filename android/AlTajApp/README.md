@@ -19,3 +19,14 @@ Run GitHub Actions workflow **Build AL-TAJ Android APK** on branch
 A successful APK build proves packaging only. Login, speed selection, saved cards,
 update toggles, status, logout, and Android captive-portal behavior still require
 testing on the actual RouterOS hotspot and supported Android phones.
+
+## AL-YAHYAWI portal compatibility marker
+
+The bundled AL-TAJ.NET page now declares:
+
+- `al-yahyawi-portal = AL-YAHYAWI`
+- `al-yahyawi-protocol = 1`
+
+Every visual variant that should be recognized by the AL-YAHYAWI app must carry these same two meta tags in the HTML `<head>`. Variants may change colors, logos, advertising images, ad dimensions, and layout, but must preserve the existing login/session JavaScript behavior and RouterOS request parameters.
+
+The marker is a compatibility identifier, not a cryptographic proof of ownership. App-side enforcement must check the marker before displaying or interacting with a portal. Do not claim that other pages are blocked until that app-side check is implemented and tested.
