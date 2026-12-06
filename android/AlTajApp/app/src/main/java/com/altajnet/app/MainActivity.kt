@@ -65,7 +65,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(244, 210, 138))
             gravity = Gravity.CENTER_VERTICAL
         }
-        val settings = TextView(this).apply {
+        val menuButton = TextView(this).apply {
             text = "⋮"
             textSize = 28f
             setTextColor(Color.WHITE)
@@ -74,7 +74,7 @@ class MainActivity : Activity() {
             setOnClickListener { askPortalAddress() }
         }
         header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(settings)
+        header.addView(menuButton)
 
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
@@ -88,17 +88,19 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         web = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.javaScriptCanOpenWindowsAutomatically = false
-            settings.allowFileAccess = false
-            settings.allowContentAccess = true
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            visibility = View.GONE
+            this.settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                loadsImagesAutomatically = true
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                javaScriptCanOpenWindowsAutomatically = false
+                allowFileAccess = false
+                allowContentAccess = true
+                mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            }
+            this.visibility = View.GONE
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val target = request?.url ?: return true
@@ -108,11 +110,11 @@ class MainActivity : Activity() {
                 }
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                    progress.visibility = View.VISIBLE
+                    this@MainActivity.progress.visibility = View.VISIBLE
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    progress.visibility = View.GONE
+                    this@MainActivity.progress.visibility = View.GONE
                     hint.text = "تم التعرف على صفحة AL-YAHYAWI"
                     loadedPortal = true
                 }
@@ -176,14 +178,14 @@ class MainActivity : Activity() {
             showRejected("عنوان البوابة غير صالح.")
             return
         }
-        progress.visibility = View.VISIBLE
+        this@MainActivity.progress.visibility = View.VISIBLE
         web.visibility = View.GONE
         loadedPortal = false
         hint.text = "يتحقق من معرف AL-YAHYAWI قبل فتح الصفحة..."
         worker.execute {
             val result = probePortal(host)
             mainHandler.post {
-                progress.visibility = View.GONE
+                this@MainActivity.progress.visibility = View.GONE
                 if (isFinishing || isDestroyed) return@post
                 if (result != null) {
                     approvedHost = result.host
@@ -204,48 +206,55 @@ class MainActivity : Activity() {
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network: Network = cm.activeNetwork ?: return null
         val candidates = listOf("http://$host/index.html", "http://$host/")
+
         for (candidate in candidates) {
             var current = URL(candidate)
-            repeat(5) {
-                if (current.host != host) return@repeat
+            for (redirectCount in 0..4) {
+                if (current.host != host || current.protocol != "http") break
+
                 val connection = try {
                     network.openConnection(current) as HttpURLConnection
                 } catch (_: Exception) {
-                    return@repeat
+                    break
                 }
+
+                var redirect: URL? = null
+                var approved: URL? = null
                 try {
                     connection.connectTimeout = 5000
                     connection.readTimeout = 5000
                     connection.instanceFollowRedirects = false
                     connection.setRequestProperty("User-Agent", "AL-YAHYAWI-Android/1")
                     val code = connection.responseCode
+
                     if (code in 300..399) {
-                        val location = connection.getHeaderField("Location") ?: return@repeat
-                        val next = URL(current, location)
-                        if (next.host != host) return@repeat
-                        current = next
+                        val location = connection.getHeaderField("Location")
+                        if (!location.isNullOrBlank()) {
+                            val next = URL(current, location)
+                            if (next.host == host && next.protocol == "http") redirect = next
+                        }
                     } else if (code in 200..299) {
                         val type = connection.contentType ?: ""
-                        if (!type.contains("text/html", ignoreCase = true)) return@repeat
-                        val stream = connection.inputStream
-                        val bytes = stream.use { readBounded(it, MAX_HTML_BYTES) }
-                        if (bytes.size > MAX_HTML_BYTES) return@repeat
-                        val html = bytes.toString(Charsets.UTF_8)
-                        if (hasPortalMarker(html)) return current
-                        return@repeat
-                    } else {
-                        return@repeat
+                        if (type.contains("text/html", ignoreCase = true)) {
+                            val bytes = connection.inputStream.use { readBounded(it, MAX_HTML_BYTES) }
+                            if (bytes.size <= MAX_HTML_BYTES) {
+                                val html = bytes.toString(Charsets.UTF_8)
+                                if (hasPortalMarker(html)) approved = current
+                            }
+                        }
                     }
                 } catch (_: Exception) {
-                    return@repeat
+                    // A failed request is not evidence that the portal is compatible.
                 } finally {
                     connection.disconnect()
                 }
+
+                if (approved != null) return approved
+                if (redirect != null) current = redirect else break
             }
         }
         return null
     }
-
     private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray {
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
@@ -285,7 +294,7 @@ class MainActivity : Activity() {
             web.visibility = View.GONE
         }
         if (::hint.isInitialized) hint.text = message
-        if (::progress.isInitialized) progress.visibility = View.GONE
+        if (::progress.isInitialized) this@MainActivity.progress.visibility = View.GONE
     }
 
     override fun onBackPressed() {
