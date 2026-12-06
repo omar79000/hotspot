@@ -1,6 +1,6 @@
-# AL-TAJ NET Android wrapper
+# AL-YAHYAWI Android hotspot portal
 
-This Android shell packages the complete AL-TAJ.NET web directory from
+This Android app packages the approved AL-TAJ.NET web directory from
 `extracted/altaj-source/AL-TAJ.NET` as app assets and opens the MikroTik
 hotspot login endpoint through a WebView.
 
@@ -30,3 +30,14 @@ The bundled AL-TAJ.NET page now declares:
 Every visual variant that should be recognized by the AL-YAHYAWI app must carry these same two meta tags in the HTML `<head>`. Variants may change colors, logos, advertising images, ad dimensions, and layout, but must preserve the existing login/session JavaScript behavior and RouterOS request parameters.
 
 The marker is a compatibility identifier, not a cryptographic proof of ownership. App-side enforcement must check the marker before displaying or interacting with a portal. Do not claim that other pages are blocked until that app-side check is implemented and tested.
+
+## Runtime portal allow-check
+
+Before rendering a portal, the app probes the connected Wi-Fi gateway for an HTML page containing both exact metadata values:
+
+- `name="al-yahyawi-portal" content="AL-YAHYAWI"`
+- `name="al-yahyawi-protocol" content="1"`
+
+The app only opens the page after both values are found, and restricts top-level WebView navigation to the approved gateway host. Manual gateway entry does not bypass the check. Pages with different themes, images, ad placements, or ad dimensions can all be accepted by carrying the same metadata and retaining the existing compatible hotspot behavior.
+
+This marker is a compatibility identifier, not cryptographic authentication: another administrator could copy the same metadata. The check prevents accidental opening of unrelated hotspot pages, but must not be described as proof of trusted ownership.
