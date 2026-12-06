@@ -4,12 +4,16 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.LinkProperties
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.RouteInfo
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
 import android.view.View
-import android.webkit.WebChromeClient
+import android.view.WindowManager
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
@@ -17,14 +21,25 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.graphics.Color
-import android.view.Gravity
-import android.view.WindowManager
+import java.net.HttpURLConnection
 import java.net.Inet4Address
+import java.net.URL
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
+    companion object {
+        private const val PORTAL_ID = "AL-YAHYAWI"
+        private const val PORTAL_PROTOCOL = "1"
+        private const val MAX_HTML_BYTES = 1024 * 1024
+    }
+
     private lateinit var web: WebView
     private lateinit var progress: ProgressBar
     private lateinit var hint: TextView
+    private val worker = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var approvedHost: String? = null
+    private var approvedPort: Int = -1
     private var loadedPortal = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,7 +59,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(21, 31, 53))
         }
         val title = TextView(this).apply {
-            text = "التاج نت"
+            text = "AL-YAHYAWI"
             textSize = 18f
             setTextColor(Color.rgb(244, 210, 138))
             gravity = Gravity.CENTER_VERTICAL
@@ -59,40 +74,48 @@ class MainActivity : Activity() {
         }
         header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(settings)
+
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
             visibility = View.GONE
         }
         hint = TextView(this).apply {
-            text = "جارٍ الاتصال ببوابة شبكة التاج..."
+            text = "يفحص التطبيق توافق صفحة الشبكة..."
             textSize = 12f
             setTextColor(Color.LTGRAY)
-            setPadding(12, 6, 12, 6)
+            setPadding(12, 8, 12, 8)
             gravity = Gravity.CENTER
         }
         web = WebView(this).apply {
-            this.settings.javaScriptEnabled = true
-            this.settings.domStorageEnabled = true
-            this.settings.databaseEnabled = true
-            this.settings.loadsImagesAutomatically = true
-            this.settings.useWideViewPort = true
-            this.settings.loadWithOverviewMode = true
-            this.settings.javaScriptCanOpenWindowsAutomatically = true
-            this.settings.allowFileAccess = true
-            this.settings.allowContentAccess = true
-            this.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.allowFileAccess = false
+            settings.allowContentAccess = true
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            visibility = View.GONE
             webViewClient = object : WebViewClient() {
-                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                    this@MainActivity.progress.visibility = View.VISIBLE
-                    hint.text = "جاري تحميل صفحة الشبكة"
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val target = request?.url ?: return true
+                    val host = approvedHost ?: return true
+                    // Portal pages may navigate within their own MikroTik host only.
+                    return target.host != host || (target.port != -1 && target.port != approvedPort)
                 }
+
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    progress.visibility = View.VISIBLE
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    this@MainActivity.progress.visibility = View.GONE
-                    hint.text = "شبكة التاج نت"
+                    progress.visibility = View.GONE
+                    hint.text = "تم التعرف على صفحة AL-YAHYAWI"
                     loadedPortal = true
                 }
             }
-            webChromeClient = WebChromeClient()
         }
 
         root.addView(header)
@@ -101,56 +124,166 @@ class MainActivity : Activity() {
         root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
 
-        val portal = intent?.dataString
-        if (!portal.isNullOrBlank() && portal.startsWith("http")) {
-            web.loadUrl(portal)
+        // Never trust an incoming deep link or a user-entered URL without checking the portal marker.
+        val gateway = findWifiGateway()
+        if (gateway != null) {
+            verifyAndOpen(gateway)
         } else {
-            val gateway = findGateway()
-            if (gateway != null) {
-                web.loadUrl("http://$gateway/login")
-            } else {
-                hint.text = "لم يتم العثور على بوابة الشبكة. أدخل عنوان بوابة التاج من القائمة."
-                web.loadUrl("file:///android_asset/index.html")
-            }
+            showRejected("اتصل أولاً بشبكة Wi-Fi التي تستخدم صفحة AL-YAHYAWI.")
         }
     }
 
-    private fun findGateway(): String? {
+    private fun findWifiGateway(): String? {
         return try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            val network: Network = cm.activeNetwork ?: return null
-            val lp: LinkProperties = cm.getLinkProperties(network) ?: return null
-            val route: RouteInfo = lp.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address } ?: return null
-            val gateway = route.gateway ?: return null
-            gateway.hostAddress
-        } catch (_: Exception) { null }
+            val network = cm.activeNetwork ?: return null
+            val caps: NetworkCapabilities = cm.getNetworkCapabilities(network) ?: return null
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return null
+            val lp = cm.getLinkProperties(network) ?: return null
+            val route: RouteInfo = lp.routes.firstOrNull {
+                it.isDefaultRoute && it.gateway is Inet4Address
+            } ?: return null
+            route.gateway?.hostAddress
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun askPortalAddress() {
         val input = EditText(this).apply {
-            hint = "مثال: http://192.168.88.1/login"
+            hint = "عنوان بوابة MikroTik (اختياري)"
             setSingleLine(true)
-            setText(findGateway()?.let { "http://$it/login" } ?: "")
+            setText(findWifiGateway() ?: "")
         }
         AlertDialog.Builder(this)
-            .setTitle("عنوان بوابة شبكة التاج")
+            .setTitle("فحص صفحة AL-YAHYAWI")
+            .setMessage("سيتم فحص المعرف قبل فتح أي صفحة. العنوان اليدوي لا يتجاوز فحص المعرف.")
             .setView(input)
             .setNegativeButton("إلغاء", null)
-            .setPositiveButton("فتح") { _, _ ->
-                var value = input.text.toString().trim()
-                if (value.isNotEmpty()) {
-                    if (!value.startsWith("http://") && !value.startsWith("https://")) value = "http://$value"
-                    if (!value.endsWith("/login") && !value.endsWith("/")) value += "/login"
-                    web.loadUrl(value)
-                }
+            .setPositiveButton("فحص") { _, _ ->
+                val value = input.text.toString().trim()
+                val host = value.removePrefix("http://").removePrefix("https://")
+                    .substringBefore("/").substringBefore(":")
+                if (host.isNotBlank()) verifyAndOpen(host)
+                else showRejected("أدخل عنوان بوابة صحيحاً.")
             }.show()
     }
 
+    private fun verifyAndOpen(hostOrIp: String) {
+        val host = hostOrIp.trim()
+        if (host.isBlank() || host.any { it == '/' || it == '?' || it == '#' || it == '@' }) {
+            showRejected("عنوان البوابة غير صالح.")
+            return
+        }
+        progress.visibility = View.VISIBLE
+        web.visibility = View.GONE
+        loadedPortal = false
+        hint.text = "يتحقق من معرف AL-YAHYAWI قبل فتح الصفحة..."
+        worker.execute {
+            val result = probePortal(host)
+            mainHandler.post {
+                progress.visibility = View.GONE
+                if (isFinishing || isDestroyed) return@post
+                if (result != null) {
+                    approvedHost = result.host
+                    approvedPort = result.port
+                    hint.text = "تم التحقق من صفحة AL-YAHYAWI"
+                    web.visibility = View.VISIBLE
+                    web.loadUrl(result.toString())
+                } else {
+                    approvedHost = null
+                    approvedPort = -1
+                    showRejected("هذه الصفحة ليست صفحة AL-YAHYAWI المعتمدة. لم يتم فتحها.")
+                }
+            }
+        }
+    }
+
+    private fun probePortal(host: String): URL? {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network: Network = cm.activeNetwork ?: return null
+        val candidates = listOf("http://$host/index.html", "http://$host/")
+        for (candidate in candidates) {
+            var current = URL(candidate)
+            repeat(5) {
+                if (current.host != host) return@repeat
+                val connection = try {
+                    network.openConnection(current) as HttpURLConnection
+                } catch (_: Exception) {
+                    return@repeat
+                }
+                try {
+                    connection.connectTimeout = 5000
+                    connection.readTimeout = 5000
+                    connection.instanceFollowRedirects = false
+                    connection.setRequestProperty("User-Agent", "AL-YAHYAWI-Android/1")
+                    val code = connection.responseCode
+                    if (code in 300..399) {
+                        val location = connection.getHeaderField("Location") ?: return@repeat
+                        val next = URL(current, location)
+                        if (next.host != host) return@repeat
+                        current = next
+                    } else if (code in 200..299) {
+                        val type = connection.contentType ?: ""
+                        if (!type.contains("text/html", ignoreCase = true)) return@repeat
+                        val stream = connection.inputStream
+                        val bytes = stream.use { it.readNBytes(MAX_HTML_BYTES + 1) }
+                        if (bytes.size > MAX_HTML_BYTES) return@repeat
+                        val html = bytes.toString(Charsets.UTF_8)
+                        if (hasPortalMarker(html)) return current
+                        return@repeat
+                    } else {
+                        return@repeat
+                    }
+                } catch (_: Exception) {
+                    return@repeat
+                } finally {
+                    connection.disconnect()
+                }
+            }
+        }
+        return null
+    }
+
+    private fun hasPortalMarker(html: String): Boolean {
+        val metaTags = Regex("<meta\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(html)
+        for (match in metaTags) {
+            val tag = match.value
+            val name = Regex("""\\bname\\s*=\\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                .find(tag)?.groupValues?.getOrNull(1)
+            val value = Regex("""\\bcontent\\s*=\\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                .find(tag)?.groupValues?.getOrNull(1)
+            if (name.equals("al-yahyawi-portal", ignoreCase = true) && value == PORTAL_ID) {
+                val protocol = Regex("""\\bname\\s*=\\s*["']al-yahyawi-protocol["'][^>]*content\\s*=\\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                    .find(html)?.groupValues?.getOrNull(1)
+                    ?: Regex("""<meta\\b[^>]*content\\s*=\\s*["']$PORTAL_PROTOCOL["'][^>]*name\\s*=\\s*["']al-yahyawi-protocol["'][^>]*>""", RegexOption.IGNORE_CASE)
+                        .find(html)?.value?.let { PORTAL_PROTOCOL }
+                if (protocol == PORTAL_PROTOCOL) return true
+            }
+        }
+        return false
+    }
+
+    private fun showRejected(message: String) {
+        approvedHost = null
+        approvedPort = -1
+        loadedPortal = false
+        if (::web.isInitialized) {
+            web.stopLoading()
+            web.loadUrl("about:blank")
+            web.visibility = View.GONE
+        }
+        if (::hint.isInitialized) hint.text = message
+        if (::progress.isInitialized) progress.visibility = View.GONE
+    }
+
     override fun onBackPressed() {
-        if (::web.isInitialized && web.canGoBack()) web.goBack() else super.onBackPressed()
+        if (::web.isInitialized && loadedPortal && web.canGoBack()) web.goBack()
+        else super.onBackPressed()
     }
 
     override fun onDestroy() {
+        worker.shutdownNow()
         if (::web.isInitialized) web.destroy()
         super.onDestroy()
     }
