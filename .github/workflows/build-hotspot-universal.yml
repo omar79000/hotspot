@@ -1,0 +1,43 @@
+name: Build Hotspot Universal Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/altaj-android-universal
+    paths:
+      - "android/AlTajUniversal/**"
+      - ".github/workflows/build-hotspot-universal.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        working-directory: android/AlTajUniversal
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK and upload
+        run: |
+          set -euo pipefail
+          APK="android/AlTajUniversal/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          sha256sum "$APK" > "$APK.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hotspot-Universal-Android-debug
+          path: |
+            android/AlTajUniversal/app/build/outputs/apk/debug/app-debug.apk
+            android/AlTajUniversal/app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
