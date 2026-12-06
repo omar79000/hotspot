@@ -246,22 +246,19 @@ class MainActivity : Activity() {
     }
 
     private fun hasPortalMarker(html: String): Boolean {
-        val metaTags = Regex("<meta\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(html)
+        val metaTags = Regex("<meta\\\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(html)
+        var foundId = false
+        var foundProtocol = false
         for (match in metaTags) {
             val tag = match.value
-            val name = Regex("""\\bname\\s*=\\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-                .find(tag)?.groupValues?.getOrNull(1)
-            val value = Regex("""\\bcontent\\s*=\\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-                .find(tag)?.groupValues?.getOrNull(1)
-            if (name.equals("al-yahyawi-portal", ignoreCase = true) && value == PORTAL_ID) {
-                val protocol = Regex("""\\bname\\s*=\\s*["']al-yahyawi-protocol["'][^>]*content\\s*=\\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-                    .find(html)?.groupValues?.getOrNull(1)
-                    ?: Regex("""<meta\\b[^>]*content\\s*=\\s*["']$PORTAL_PROTOCOL["'][^>]*name\\s*=\\s*["']al-yahyawi-protocol["'][^>]*>""", RegexOption.IGNORE_CASE)
-                        .find(html)?.value?.let { PORTAL_PROTOCOL }
-                if (protocol == PORTAL_PROTOCOL) return true
+            val attrs = Regex("""([a-zA-Z-]+)\\\\s*=\\\\s*["']([^"']*)["']""")
+                .findAll(tag).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
+            when (attrs["name"]?.lowercase()) {
+                "al-yahyawi-portal" -> foundId = attrs["content"] == PORTAL_ID
+                "al-yahyawi-protocol" -> foundProtocol = attrs["content"] == PORTAL_PROTOCOL
             }
         }
-        return false
+        return foundId && foundProtocol
     }
 
     private fun showRejected(message: String) {
