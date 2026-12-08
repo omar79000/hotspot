@@ -1,3 +1,4 @@
+# Builds the lightweight direct-portal WebView app for the Ahfad Bilal network.
 name: Build Ahfad Bilal Android App
 
 on:
